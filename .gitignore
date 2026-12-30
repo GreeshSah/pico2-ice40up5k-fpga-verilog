@@ -1,0 +1,7 @@
+.venv/
+tools/
+repos/
+*.json
+*.asc
+__pycache__/
+*.pyc
