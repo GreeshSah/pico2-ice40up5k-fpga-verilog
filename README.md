@@ -1,33 +1,70 @@
 # pico2-ice40up5k-fpga-verilog
 
-Open-source Verilog/FPGA workspace for the **Pico2-ice** (RP2350 + Lattice iCE40UP5K-SG48).
+Quick-start workspace and reference for the **Pico2-ice** (RP2350 + Lattice iCE40UP5K-SG48) on **Windows + WSL2 (Ubuntu)** using **OSS CAD Suite** (`yosys`, `nextpnr-ice40`, `icepack`) and **MicroPython** (`mpremote`).
 
-This workspace is set up on **Windows with WSL2 (Ubuntu)**:
-- **Windows host:** Passes the USB device into WSL2 via `usbipd` (and `pico2-ice-usb.bat` auto-reattach helper).
-- **WSL2 (Ubuntu):** Runs **OSS CAD Suite** (`yosys`, `nextpnr-ice40`, `icepack`) and **MicroPython** (`mpremote` in `.venv`).
+## Official Resources (tinyVision.ai)
+- **Documentation:** https://pico2-ice.tinyvision.ai/
+- **Hardware & Design Files:** https://github.com/tinyvision-ai-inc/pico2-ice
+- **C/MicroPython SDK:** https://github.com/tinyvision-ai-inc/pico-ice-sdk
+- **Product Page:** https://tinyvision.ai/products/raspberry-pi-pico-2-development-board-with-fpga
 
-## 1. Activate Environment (WSL2 Ubuntu)
+## Fast Restart (When Coming Back to This Project)
+1. **Windows:** Double-click `scripts/pico2-ice-usb.bat` (auto-attaches bus `3-1` to WSL2 and re-attaches after resets).
+   - Manual fallback (PowerShell Admin):
+     ```powershell
+     usbipd list
+     usbipd attach --wsl --distribution Ubuntu --busid 3-1
+     ```
+2. **WSL2 Ubuntu:** Activate the toolchain and verify the board is visible:
+   ```bash
+   cd ~/workspaces/pico2-ice
+   source env.sh
+   ls -la /dev/ttyACM*
+   ```
+
+## Build -> Upload -> Run
+Replace `leds_on` and `-top top` with your project filenames and top-level module.
+
+### 1. Build Bitstream (WSL2 Ubuntu)
 ```bash
-source ~/workspaces/pico2-ice/env.sh
-```
-
-## 2. Build Bitstream (OSS CAD Suite)
-```bash
+cd projects/leds-ON
 yosys -p "synth_ice40 -top top -json leds_on.json" leds_on.v
 nextpnr-ice40 --up5k --package sg48 --json leds_on.json --pcf leds_on.pcf --asc leds_on.asc
 icepack leds_on.asc leds_on.bin
 ```
 
-## 3. Attach USB Board (Windows PowerShell Admin)
-```powershell
-usbipd list
-usbipd attach --wsl --distribution Ubuntu --busid 3-1
-```
-Verify in WSL2: `ls -la /dev/ttyACM*`
-
-## 4. Upload & Run (`mpremote`)
+### 2. Copy Bitstream to the Board
 ```bash
-mpremote connect /dev/ttyACM0 cp path/to/your_file.bin :your_file.bin
-mpremote connect /dev/ttyACM0 exec "import boot_fpga as b; b.cram('blinky.bin')"
-mpremote connect /dev/ttyACM0 exec "import boot_fpga as b; b.flash('blinky.bin')"
+mpremote connect /dev/ttyACM0 cp leds_on.bin :leds_on.bin
 ```
+
+### 3. Run on the FPGA
+- **RAM (CRAM — fast, temporary, no flash wear):**
+  ```bash
+  mpremote connect /dev/ttyACM0 exec "import boot_fpga as b; b.cram('leds_on.bin')"
+  ```
+- **SPI Flash (persistent across power cycles):**
+  ```bash
+  mpremote connect /dev/ttyACM0 exec "import boot_fpga as b; b.flash('leds_on.bin')"
+  ```
+
+## Where Everything Lives
+- `projects/` — Verilog projects (`leds-ON/`, `blinky_test/`) with `.v` source and `.pcf` pin constraints.
+- `scripts/pico2-ice-usb.bat` — Windows `usbipd` auto-attach helper (press **Ctrl+C** to detach when done).
+- `env.sh` — Activates local OSS CAD Suite + Python `.venv` (`mpremote`).
+- `boot_fpga.py` / `main.py` — Local copies of the MicroPython scripts running on the RP2350.
+- `backup/` — Saved snapshots (`main.py.orig`, `blinky_test.bin`).
+- `tools/`, `repos/`, `.venv/` — Local-only folders (gitignored).
+
+## Quick Git Reminder
+SSH is already configured for WSL2 (`RogZ13-WSL-Ubuntu`), so no password/token is needed:
+```bash
+cd ~/workspaces/pico2-ice
+git pull
+git add -A
+git commit -m "Describe your change"
+git push
+```
+
+## License
+MIT — see `LICENSE`.
