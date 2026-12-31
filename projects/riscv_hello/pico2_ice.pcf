@@ -1,0 +1,5 @@
+set_io -nowarn CLK    35
+set_io -nowarn ICE_PB 10
+set_io -nowarn LED_G  39
+set_io -nowarn LED_B  40
+set_io -nowarn LED_R  41
